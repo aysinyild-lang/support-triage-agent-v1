@@ -1,0 +1,141 @@
+{
+  "id": "4NMH4OBgSwQdy9iM",
+  "name": "Tageszusammenfassung",
+  "description": null,
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 18
+            }
+          ]
+        }
+      },
+      "name": "Täglich 18 Uhr",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -336,
+        0
+      ],
+      "id": "5a1c140d-7b65-4f5c-9c8e-85c835908977"
+    },
+    {
+      "parameters": {
+        "url": "https://sheets.googleapis.com/v4/spreadsheets/GOOGLE_SHEET_ID/values/Untitled!A:U",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "name": "Protokoll lesen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -112,
+        0
+      ],
+      "id": "6f305779-4abd-4c95-b749-b4b10a40be01",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleApi": {
+          "id": "n7jl7TPPGAY0BsTJ",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fasst die Protokollzeilen von heute zusammen (Datum in Europe/Berlin).\nconst zeilen = $input.item.json.values ?? [];\nconst [kopf, ...daten] = zeilen;\nconst i = Object.fromEntries((kopf ?? []).map((k, n) => [k, n]));\nconst tag = d => new Date(d).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });\nconst heute = tag(new Date());\nconst rows = daten.filter(r => r[i.empfangen_am] && tag(r[i.empfangen_am]) === heute);\n\nconst zaehle = feld => rows.reduce((m, r) => { const v = r[i[feld]] || '–'; m[v] = (m[v] ?? 0) + 1; return m; }, {});\nconst liste = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `  ${k}: ${v}`).join('\\n') || '  –';\nconst md = s => String(s).replace(/([_*`\\[])/g, '\\\\$1');\nconst hoch = rows.filter(r => r[i.dringlichkeit] === 'hoch').length;\nconst erst = rows.filter(r => r[i.erstattung_erkannt] === 'ja').length;\nconst fehler = rows.filter(r => r[i.fehler]).length;\nconst hinweise = rows.flatMap(r => String(r[i.hinweise] ?? '').split(',').map(s => s.trim()).filter(Boolean))\n  .reduce((m, h) => (m[h] = (m[h] ?? 0) + 1, m), {});\nconst tokIn = rows.reduce((s, r) => s + (Number(r[i.tokens_eingabe]) || 0), 0);\nconst tokOut = rows.reduce((s, r) => s + (Number(r[i.tokens_ausgabe]) || 0), 0);\nconst kosten = (tokIn * 0.30 + tokOut * 2.50) / 1e6;\n\nconst text = md(\n  `📊 Support-Triage – ${heute}\\n\\n` +\n  `Mails: ${rows.length} · dringend: ${hoch} · Erstattung: ${erst} · Fehler: ${fehler}\\n\\n` +\n  `Queues:\\n${liste(zaehle('queue'))}\\n\\n` +\n  `Ergebnis:\\n${liste(zaehle('freigabe_aktion'))}\\n\\n` +\n  `Hinweise:\\n${liste(hinweise)}\\n\\n` +\n  `LLM: ${tokIn} / ${tokOut} Tokens ≈ ${kosten.toFixed(4)} $\\n` +\n  `Offene Freigaben stehen weiter oben im Chat.`);\nreturn { json: { text, anzahl: rows.length } };\n"
+      },
+      "name": "Zusammenfassen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        0
+      ],
+      "id": "ccfbf39f-348b-4f7f-8987-5fd8774fe0db"
+    },
+    {
+      "parameters": {
+        "chatId": "TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Telegram senden",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        336,
+        0
+      ],
+      "id": "e01e009f-0bf8-40ba-bc85-4c53b4a5ebe7",
+      "webhookId": "03268018-8926-4a8f-9ccf-8e809d5aaed8",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "telegramApi": {
+          "id": "lM5L1K8TcKCtZnds",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Täglich 18 Uhr": {
+      "main": [
+        [
+          {
+            "node": "Protokoll lesen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Protokoll lesen": {
+      "main": [
+        [
+          {
+            "node": "Zusammenfassen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zusammenfassen": {
+      "main": [
+        [
+          {
+            "node": "Telegram senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "ImD8YX9ggOJyoBKa",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "tags": []
+}

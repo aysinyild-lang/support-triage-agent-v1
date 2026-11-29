@@ -1,0 +1,92 @@
+# Notfall-Aufbau auf Aysins Laptop (Docker Desktop, Windows), falls der NUC ausfällt.
+# Gleiche Versionen und Geheimnisse wie auf dem NUC; Werte kommen aus .env (Kopie der NUC-.env + TUNNEL_TOKEN).
+# Editor lokal: http://localhost:5678
+# Der Tunnel (cloudflared) startet NUR mit "--profile notfall" und nur, wenn der NUC aus ist:
+# Laufen beide Connectoren gleichzeitig, verteilt Cloudflare die Webhooks auf NUC und Laptop.
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - n8n-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.47.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}   # muss gleich sein wie auf dem NUC, sonst sind die Credentials unlesbar
+      N8N_HOST: localhost
+      N8N_PROTOCOL: http
+      N8N_EDITOR_BASE_URL: http://localhost:5678/
+      N8N_SECURE_COOKIE: "false"
+      WEBHOOK_URL: ${WEBHOOK_URL}                 # bleibt https://hooks.aydede.de/ (Freigabe-Links in Telegram)
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 336
+      HASH_SECRET: ${HASH_SECRET}                 # muss gleich sein, sonst passen die Kunden-Hashes nicht
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      GENERIC_TIMEZONE: Europe/Berlin
+      TZ: Europe/Berlin
+    volumes:
+      - n8n-daten:/home/node/.n8n
+    networks:
+      - default
+      - mapping
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mapping-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mapping_admin
+      POSTGRES_PASSWORD: ${MAPPING_DB_ADMIN_PASSWORD}
+      POSTGRES_DB: kunden_mapping
+      MAPPING_APP_PASSWORD: ${MAPPING_DB_APP_PASSWORD}
+    volumes:
+      - mapping-db:/var/lib/postgresql/data
+      - ./mapping-db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - mapping
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mapping_admin -d kunden_mapping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["notfall"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    network_mode: "service:n8n"                   # localhost:5678 im Tunnel zeigt so auf n8n
+    depends_on:
+      - n8n
+
+volumes:
+  n8n-postgres:
+  n8n-daten:
+  mapping-db:
+
+networks:
+  mapping:
+    internal: true

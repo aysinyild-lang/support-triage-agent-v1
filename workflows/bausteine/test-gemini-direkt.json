@@ -1,0 +1,78 @@
+{
+  "name": "Test Gemini direkt",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"systemInstruction\": {\n    \"parts\": [\n      {\n        \"text\": \"Du bist ein Testendpunkt. Antworte ausschließlich mit gültigem JSON.\"\n      }\n    ]\n  },\n  \"contents\": [\n    {\n      \"role\": \"user\",\n      \"parts\": [\n        {\n          \"text\": \"Gib genau dieses JSON zurück: {\\\"ok\\\": true, \\\"sprache\\\": \\\"de\\\"}\"\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0,\n    \"responseMimeType\": \"application/json\",\n    \"maxOutputTokens\": 500\n  }\n}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "name": "Gemini Anfrage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst r = $input.first().json;\nconst status = r.statusCode;\nconst b = r.body ?? {};\nconst parts = b.candidates?.[0]?.content?.parts ?? [];\nconst text = parts.filter(p => !p.thought).map(p => p.text ?? '').join('') || null;\nlet json_ok = false;\nif (text) { try { JSON.parse(text); json_ok = true; } catch (e) {} }\nconst u = b.usageMetadata ?? {};\nreturn [{ json: {\n  http_status: status,\n  erfolgreich: status === 200 && !!text,\n  modell: b.modelVersion ?? null,\n  antwort: text,\n  antwort_ist_json: json_ok,\n  tokens_eingabe: u.promptTokenCount ?? null,\n  tokens_ausgabe: u.candidatesTokenCount ?? null,\n  tokens_denken: u.thoughtsTokenCount ?? 0,\n  abbruchgrund: b.candidates?.[0]?.finishReason ?? null,\n  fehler: b.error?.message ?? null,\n}}];\n"
+      },
+      "name": "Auswertung",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Gemini Anfrage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Anfrage": {
+      "main": [
+        [
+          {
+            "node": "Auswertung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

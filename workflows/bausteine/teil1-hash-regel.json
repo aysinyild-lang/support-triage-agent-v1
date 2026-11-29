@@ -1,0 +1,70 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst secret = $env.HASH_SECRET;\nif (!secret) throw new Error('HASH_SECRET fehlt in der Umgebung');\n\nconst esc = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst GRUSS = /((?:mit\\s+)?(?:viele|liebe|beste|herzliche|freundliche|freundlichen)?\\s*gr(?:ü|ue)(?:ß|ss)(?:e|en)?|lg|vg|mfg|danke(?:\\s+vorab|\\s+schön)?|gruß)\\s*[,!.]?\\s*\\n?\\s*([A-ZÄÖÜ][a-zäöüß]+(?:[- ][A-ZÄÖÜ][a-zäöüß]+){0,2})\\s*$/i;\n\nreturn $input.all().map(item => {\n  const b = item.json.body ?? item.json;\n  const email = String(b.absender?.adresse ?? '').trim().toLowerCase();\n  const name = String(b.absender?.name ?? '').trim();\n  const kunden_hash = crypto.createHmac('sha256', secret).update(email).digest('hex');\n\n  let text = String(b.text ?? '');\n  // 1) bekannter Absendername (ganz und Einzelteile ab 3 Zeichen)\n  const teile = [name, ...name.split(/\\s+/)].filter(t => t.length >= 3);\n  for (const t of teile) text = text.replace(new RegExp('\\\\b' + esc(t) + '\\\\b', 'gi'), '[KUNDE]');\n  // 2) Name nach Grußformel am Ende der Mail\n  text = text.replace(GRUSS, (m, g) => `${g}, [KUNDE]`);\n\n  return { json: {\n    ticket_id: b.ticket_id ?? null,\n    quelle: b.quelle ?? 'email',\n    empfangen_am: b.empfangen_am ?? new Date().toISOString(),\n    kunden_hash,\n    email,                      // nur für die Zuordnungs-DB, wird danach entfernt\n    betreff: String(b.betreff ?? ''),\n    text_maskiert: text,\n  }};\n});\n"
+      },
+      "name": "Hash & Namen maskieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO kunden_mapping (kunden_hash, email) VALUES ($1, $2)\nON CONFLICT (kunden_hash) DO UPDATE SET zuletzt_gesehen = now();",
+        "options": {
+          "queryReplacement": "={{ [$json.kunden_hash, $json.email] }}"
+        }
+      },
+      "name": "Zuordnung speichern",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        500,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Feste Erstattungs-Regel (vor dem LLM). Stichwörter laut Use Case.\nconst STICHWORTE = [\n  /geld\\s+zur(?:ü|ue)ck/i,\n  /r(?:ü|ue)ckerstattung/i,\n  /widerruf/i,\n  /chargeback/i,\n];\nconst d = $('Hash & Namen maskieren').item.json;\nconst pruefText = `${d.betreff}\\n${d.text_maskiert}`;\nconst treffer = STICHWORTE.filter(r => r.test(pruefText)).map(r => r.source);\n\nreturn { json: {\n  ticket_id: d.ticket_id,\n  quelle: d.quelle,\n  empfangen_am: d.empfangen_am,\n  kunden_hash: d.kunden_hash,      // ab hier keine Klartext-Adresse mehr\n  betreff: d.betreff,\n  text_maskiert: d.text_maskiert,\n  regel_erstattung: treffer.length > 0,\n  regel_treffer: treffer.join(', '),\n}};\n"
+      },
+      "name": "Erstattungs-Stichwortregel",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Hash & Namen maskieren": {
+      "main": [
+        [
+          {
+            "node": "Zuordnung speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zuordnung speichern": {
+      "main": [
+        [
+          {
+            "node": "Erstattungs-Stichwortregel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

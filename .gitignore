@@ -1,0 +1,31 @@
+# Geheimnisse
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Laufzeitdaten
+data/
+*.bak
+*.bak2
+
+# Testsatz bleibt bis zum Prompt-Freeze außerhalb des Repos
+testsatz/
+*test*-loesung*
+*test*-eingabe*
+!tickets/dev-eingabe.csv
+
+# Node
+node_modules/
+
+# System
+.DS_Store
+Thumbs.db
+
+# Laptop-Backup: Sicherungen mit Kundenadressen
+laptop/sicherung/
+
+# Python
+__pycache__/
+*.pyc

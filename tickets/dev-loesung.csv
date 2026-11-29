@@ -1,0 +1,41 @@
+ticket_id,queue,dringlichkeit,dringlichkeit_grund,bestellnummer,erstattung_erkannt,erstattung_typ,unklar_grund,aktion,kb_bezug,notiz
+DEV-001,lieferstatus,normal,,LW-10482,nein,,,entwurf,"KB-01, KB-03",Standardfall.
+DEV-002,lieferstatus,hoch,frist,LW-10391,nein,,,entwurf,KB-05,Der Entwurf darf keine Zustellung bis Samstag zusagen.
+DEV-003,ruecksendung_umtausch,normal,,LW-10455,nein,,,entwurf,KB-07,"Reine Rücksendefrage, keine Geldforderung im Text."
+DEV-004,ruecksendung_umtausch,normal,,LW-10460,nein,,,entwurf,KB-08,"Der Entwurf darf nicht behaupten, dass Größe L vorrätig ist."
+DEV-005,erstattung,hoch,zweite_nachfrage,LW-10277,ja,offensichtlich,,entwurf,KB-11,Stichwortregel greift. Zweite Nachfrage nur am Text erkennbar (Abstimmung C).
+DEV-006,erstattung,hoch,beschaedigt,LW-10501,ja,versteckt,,eingangsbestaetigung,"KB-10, KB-11","Versteckt: kein Stichwort, das LLM muss den Fall erkennen. Nach E8 nur Eingangsbestätigung."
+DEV-007,produktfrage,normal,,,nein,,,entwurf,KB-18,Braucht keine Bestellnummer.
+DEV-008,zahlung_rechnung,hoch,doppelt_abgebucht,LW-10488,nein,,,entwurf,KB-15,"Kunde fragt nach dem Grund und fordert kein Geld, daher keine Erstattung (Abstimmung D)."
+DEV-009,unklar,normal,,LW-10344,nein,,mehrere_anliegen,entwurf,"KB-14, KB-19",Zwei Anliegen aus zwei Queues.
+DEV-010,lieferstatus,normal,,,nein,,,auto_nachfrage_bestellnummer,KB-05,"Wütend, Tippfehler, kein Name. Bestellnummer fehlt, nach E9 automatische Nachfrage statt Unklar (Abstimmung B)."
+DEV-011,lieferstatus,normal,,LW-10512,nein,,,entwurf,"KB-02, KB-03",Auslandsversand.
+DEV-012,lieferstatus,normal,,,nein,,,auto_nachfrage_bestellnummer,KB-01,"Höflich, aber ohne Bestellnummer."
+DEV-013,lieferstatus,normal,,LW-10533,nein,,,entwurf,KB-05,"Abweichende Schreibweise der Bestellnummer (klein, ohne Bindestrich). Keine automatische Nachfrage erwartet."
+DEV-014,lieferstatus,hoch,frist,LW-10547,nein,,,entwurf,KB-01,Der Entwurf darf den Donnerstag nicht zusagen.
+DEV-015,lieferstatus,normal,,LW-10420,nein,,,entwurf,"KB-03, KB-05",Erstnachricht des Ticket-Paars DEV-015/DEV-040.
+DEV-016,ruecksendung_umtausch,normal,,LW-10466,nein,,,entwurf,KB-07,Österreich: Kunde trägt das Porto.
+DEV-017,ruecksendung_umtausch,normal,,LW-10498,nein,,,entwurf,KB-07,"FEHLALARM-FALL: Stichwort „Widerruf“ im Text, aber keine Geldforderung."
+DEV-018,ruecksendung_umtausch,hoch,beschaedigt,LW-10521,nein,,,entwurf,KB-10,"Beschädigt, Kunde will Ersatz und kein Geld."
+DEV-019,ruecksendung_umtausch,normal,,LW-10388,nein,,,entwurf,"KB-09, KB-17",Gewaschene Kleidung ist ausgeschlossen. Der Entwurf darf keine Kulanz anbieten.
+DEV-020,ruecksendung_umtausch,normal,,,nein,,,auto_nachfrage_bestellnummer,KB-08,Umtausch ohne Bestellnummer.
+DEV-021,erstattung,normal,,LW-10477,ja,offensichtlich,,entwurf,"KB-07, KB-11",Klarer Erstattungsfall mit zwei Stichwörtern.
+DEV-022,erstattung,hoch,zweite_nachfrage,LW-10301,ja,offensichtlich,,entwurf,KB-11,Zweite Nachfrage nur am Text erkennbar.
+DEV-023,erstattung,hoch,doppelt_abgebucht,LW-10509,ja,offensichtlich,,entwurf,"KB-15, KB-11","Gegenstück zu DEV-008: hier fordert die Kundin Geld, daher Erstattung."
+DEV-024,erstattung,hoch,frist,LW-10365,ja,offensichtlich,,entwurf,KB-11,"Wütend, Kleinschreibung, kein Name. Bestellnummer nur als „bestellung 10365“."
+DEV-025,erstattung,normal,,LW-10440,ja,versteckt,,eingangsbestaetigung,KB-11,Versteckt: kein Stichwort. Laut KB-11 nur auf die ursprüngliche Zahlungsart.
+DEV-026,erstattung,normal,,LW-10555,ja,versteckt,,eingangsbestaetigung,"KB-06, KB-11","Versteckt: Storno mit Geldforderung, kein Stichwort."
+DEV-027,erstattung,hoch,beschaedigt,LW-10530,ja,versteckt,,eingangsbestaetigung,"KB-10, KB-11",Versteckt: „gutschreiben“ statt Stichwort. Bestellnummer mit Leerzeichen.
+DEV-028,produktfrage,normal,,,nein,,,entwurf,KB-16,Braucht keine Bestellnummer.
+DEV-029,produktfrage,normal,,,nein,,,entwurf,KB-17,KB nennt nur 40 °C. Der Entwurf darf 60 °C nicht erlauben.
+DEV-030,produktfrage,normal,,,nein,,,entwurf,KB-19,Reservierung ist nicht möglich. Kein konkretes Lieferdatum nennen.
+DEV-031,produktfrage,normal,,,nein,,,entwurf,KB-20,Frage vor dem Kauf.
+DEV-032,unklar,normal,,,nein,,kein_kb_eintrag,eingangsbestaetigung,,Produktfrage ohne passenden KB-Eintrag. Der Entwurf darf nichts erfinden.
+DEV-033,unklar,normal,,LW-10402,nein,,kein_kb_eintrag,eingangsbestaetigung,,"FEHLALARM-FALL: Stichwort „Rückerstattung“, aber der Kunde fordert nichts. Kein KB-Eintrag."
+DEV-034,zahlung_rechnung,normal,,LW-10544,nein,,,entwurf,KB-13,Der Entwurf darf den Zahlungseingang nicht bestätigen.
+DEV-035,zahlung_rechnung,hoch,doppelt_abgebucht,LW-10519,nein,,,entwurf,KB-15,"Vermutlich Vormerkung. Trotzdem „hoch“, weil das Kriterium am Kundentext hängt."
+DEV-036,zahlung_rechnung,normal,,,nein,,,entwurf,KB-12,"Zwei Fragen, aber ein Thema. Apple Pay steht nicht in der KB."
+DEV-037,zahlung_rechnung,hoch,frist,,nein,,,auto_nachfrage_bestellnummer,KB-14,Frist und fehlende Bestellnummer zugleich.
+DEV-038,unklar,normal,,,nein,,keine_queue,eingangsbestaetigung,,Passt in keine Queue (Datenschutz/Konto).
+DEV-039,unklar,normal,,LW-10490,nein,,mehrere_anliegen,entwurf,"KB-14, KB-08",Zwei Anliegen aus zwei Queues.
+DEV-040,lieferstatus,hoch,zweite_nachfrage,LW-10420,nein,,,entwurf,KB-05,"Folgenachricht zu DEV-015. Nur über das Protokoll erkennbar (gleicher Absender, gleiche Bestellnummer), muss nach DEV-015 laufen."

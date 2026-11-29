@@ -1,0 +1,79 @@
+{
+  "name": "Fehlermeldung",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Fehler ausgelöst",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Formatiert die Fehlermeldung aus dem Error Trigger für Telegram.\nconst e = $input.first().json;\nconst ex = e.execution ?? {};\nconst t = [\n  '🚨 Fehler im Workflow „' + (e.workflow?.name ?? '?') + '“',\n  'Node: ' + (ex.lastNodeExecuted ?? ex.error?.node?.name ?? '?'),\n  'Fehler: ' + String(ex.error?.message ?? 'unbekannt').slice(0, 400),\n  'Zeit: ' + new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }),\n  ex.url ? 'Ausführung: ' + ex.url : '',\n].filter(Boolean).join('\\n');\nreturn [{ json: { text: t } }];\n"
+      },
+      "name": "Meldung formulieren",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Telegram senden",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "lM5L1K8TcKCtZnds",
+          "name": "Telegram account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Fehler ausgelöst": {
+      "main": [
+        [
+          {
+            "node": "Meldung formulieren",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meldung formulieren": {
+      "main": [
+        [
+          {
+            "node": "Telegram senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

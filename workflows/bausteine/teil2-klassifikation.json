@@ -1,0 +1,79 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Baut die Anfrage an Gemini für die Klassifikation. Prompt-Version bei jeder Prompt-Änderung erhöhen.\nconst PROMPT_VERSION = 'v0.1';\n\nconst SYSTEM = `Du ordnest Kundenmails des Online-Shops „Lindenhof Mode & Textil“ (Bekleidung und Textilien) ein.\nAntworte nur mit dem vorgegebenen JSON. Erfinde nichts, beurteile nur den Text der Mail.\n\nqueue – genau eine:\n- lieferstatus: Fragen zu Versand, Lieferzeit, Sendungsverfolgung, verspätetem oder fehlendem Paket, Bestellung ändern oder stornieren.\n- ruecksendung_umtausch: Rücksendung oder Umtausch (andere Größe/Farbe), solange der Kunde KEIN Geld zurückverlangt.\n- erstattung: Der Kunde verlangt Geld zurück oder fragt nach einer ausstehenden Erstattung – auch indirekt (z. B. „schicke es zurück und will mein Geld“). Eine bloße Frage, warum etwas zweimal abgebucht wurde, ist KEINE Erstattung.\n- produktfrage: Größe, Passform, Material, Pflege, Verfügbarkeit, Geschenkverpackung.\n- zahlung_rechnung: Zahlungsarten, Vorkasse, Rechnung, doppelte Abbuchung oder Vormerkung.\n- unklar: mehrere verschiedene Anliegen in einer Mail (unklar_grund = mehrere_anliegen) oder keine Queue passt (unklar_grund = keine_queue).\n\ndringlichkeit_grund – der zutreffende Grund, sonst leer:\n- beschaedigt: Ware kam beschädigt oder kaputt an.\n- doppelt_abgebucht: Betrag wurde (vermutlich) doppelt abgebucht.\n- frist: Der Kunde nennt eine Frist oder einen Termin, bis wann er etwas braucht.\n- zweite_nachfrage: Der Kunde schreibt, dass er sich zu diesem Thema schon einmal gemeldet hat.\nTreffen mehrere zu, nimm den ersten in dieser Reihenfolge.\n\nbestellnummer: Bestellnummer aus der Mail im Format LW-12345, sonst leer. Schreibweisen wie „lw10482“, „LW 10482“ oder „Bestellung 10482“ als LW-10482 ausgeben.\n\nunklar_grund: nur bei queue = unklar, sonst leer.`;\n\nconst SCHEMA = {\n  type: 'OBJECT',\n  properties: {\n    queue: { type: 'STRING', enum: ['lieferstatus','ruecksendung_umtausch','erstattung','produktfrage','zahlung_rechnung','unklar'] },\n    dringlichkeit_grund: { type: 'STRING', enum: ['beschaedigt','doppelt_abgebucht','frist','zweite_nachfrage','leer'] },\n    bestellnummer: { type: 'STRING' },\n    unklar_grund: { type: 'STRING', enum: ['mehrere_anliegen','keine_queue','leer'] },\n  },\n  required: ['queue','dringlichkeit_grund','bestellnummer','unklar_grund'],\n  propertyOrdering: ['queue','dringlichkeit_grund','bestellnummer','unklar_grund'],\n};\n\nconst d = $input.item.json;\nreturn { json: {\n  ...d,\n  prompt_version: PROMPT_VERSION,\n  request: {\n    systemInstruction: { parts: [{ text: SYSTEM }] },\n    contents: [{ role: 'user', parts: [{ text: `Betreff: ${d.betreff}\\n\\n${d.text_maskiert}` }] }],\n    generationConfig: { temperature: 0, maxOutputTokens: 300, responseMimeType: 'application/json', responseSchema: SCHEMA },\n  },\n}};\n"
+      },
+      "name": "Klassifikation vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Klassifikation Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Prüft die Antwort von Gemini, verbindet sie mit der Stichwortregel und legt die Aktion fest.\nconst QUEUES = ['lieferstatus','ruecksendung_umtausch','erstattung','produktfrage','zahlung_rechnung','unklar'];\nconst GRUENDE = ['beschaedigt','doppelt_abgebucht','frist','zweite_nachfrage'];\nconst UNKLAR = ['mehrere_anliegen','keine_queue'];\n\nconst d = $('Klassifikation vorbereiten').item.json;   // Daten vor dem LLM-Aufruf\nconst r = $input.item.json;                            // Antwort von Gemini (oder Fehler)\n\nlet fehler = '';\nlet k = null;\nif (r.error) {\n  fehler = `llm_fehler: ${r.error.message ?? JSON.stringify(r.error)}`.slice(0, 300);\n} else {\n  const text = (r.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('');\n  try { k = JSON.parse(text); } catch (e) { fehler = `format: keine gueltige JSON-Antwort`; }\n}\n\n// Bestellnummer normalisieren: erst Regel auf den Text, dann LLM-Angabe\nfunction normBestellnr(s) {\n  const m = String(s ?? '').match(/(?:\\bLW[\\s-]?|Bestell(?:ung|nummer|nr\\.?)?\\s*:?\\s*#?\\s*)(\\d{5})\\b/i);\n  return m ? `LW-${m[1]}` : '';\n}\nconst bestellnummer = normBestellnr(`${d.betreff}\\n${d.text_maskiert}`) || normBestellnr(k?.bestellnummer);\n\nlet queue = QUEUES.includes(k?.queue) ? k.queue : 'unklar';\nif (k && !QUEUES.includes(k.queue)) fehler ||= `format: queue \"${k.queue}\" unbekannt`;\nlet dringlichkeit_grund = GRUENDE.includes(k?.dringlichkeit_grund) ? k.dringlichkeit_grund : '';\nlet unklar_grund = queue === 'unklar' && UNKLAR.includes(k?.unklar_grund) ? k.unklar_grund : '';\nif (fehler && !k) { queue = 'unklar'; unklar_grund = ''; }\n\n// Erstattung: Regel ODER LLM. Regel-Treffer = offensichtlich, nur LLM = versteckt.\nconst llm_erstattung = k?.queue === 'erstattung';\nconst erstattung_erkannt = d.regel_erstattung || llm_erstattung;\nconst erstattung_typ = d.regel_erstattung ? 'offensichtlich' : (llm_erstattung ? 'versteckt' : '');\nif (erstattung_erkannt) { queue = 'erstattung'; unklar_grund = ''; }\n\n// Aktion festlegen\nconst BRAUCHT_BESTELLNR = ['lieferstatus','ruecksendung_umtausch','zahlung_rechnung'];\nlet aktion;\nif (erstattung_erkannt || queue === 'unklar' || fehler) aktion = 'eingangsbestaetigung';\nelse if (!bestellnummer && BRAUCHT_BESTELLNR.includes(queue)) aktion = 'auto_nachfrage_bestellnummer';\nelse aktion = 'entwurf';\n\nconst u = r.usageMetadata ?? {};\nreturn { json: {\n  ticket_id: d.ticket_id,\n  quelle: d.quelle,\n  empfangen_am: d.empfangen_am,\n  kunden_hash: d.kunden_hash,\n  betreff: d.betreff,\n  text_maskiert: d.text_maskiert,\n  queue,\n  dringlichkeit: dringlichkeit_grund ? 'hoch' : 'normal',\n  dringlichkeit_grund,\n  bestellnummer,\n  erstattung_erkannt: erstattung_erkannt ? 'ja' : 'nein',\n  erstattung_typ,\n  unklar_grund,\n  aktion,\n  regel_erstattung: d.regel_erstattung,\n  regel_treffer: d.regel_treffer,\n  prompt_version: d.prompt_version,\n  tokens_eingabe: u.promptTokenCount ?? null,\n  tokens_ausgabe: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),\n  fehler,\n}};\n"
+      },
+      "name": "Klassifikation prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1460,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Klassifikation vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Klassifikation Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Klassifikation Gemini": {
+      "main": [
+        [
+          {
+            "node": "Klassifikation prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

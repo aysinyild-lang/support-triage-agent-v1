@@ -1,0 +1,59 @@
+{
+  "id": "mBCntbhzDR0G1cE1",
+  "name": "Webhook Test",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "path": "test",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "5ed044e7-afae-4626-89e6-725f99c1a144",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "8a7b6c5d-4e3f-4a2b-9c1d-222222222222"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"status\": \"ok\", \"message\": \"n8n auf dem NUC erreichbar\", \"time\": $now.toISO() } }}",
+        "options": {}
+      },
+      "id": "5c617604-9ecc-4d4f-b56a-6be628ea98c4",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {},
+  "nodeGroups": [],
+  "tags": []
+}

@@ -1,0 +1,77 @@
+# Vorlage, entspricht dem Stand auf dem NUC (/srv/automation).
+# Werte kommen aus der .env (siehe .env.example).
+# cloudflared läuft auf dem NUC in einem eigenen Compose-Projekt im Host-Netz.
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.47.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_HOST: ${N8N_HOST}
+      N8N_PROTOCOL: https
+      N8N_EDITOR_BASE_URL: https://${N8N_HOST}/
+      N8N_PROXY_HOPS: 1
+      WEBHOOK_URL: ${WEBHOOK_URL}
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: 336
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: 10000
+      HASH_SECRET: ${HASH_SECRET}
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      GENERIC_TIMEZONE: Europe/Berlin
+      TZ: Europe/Berlin
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+    networks:
+      - default
+      - mapping
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mapping-db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mapping_admin
+      POSTGRES_PASSWORD: ${MAPPING_DB_ADMIN_PASSWORD}
+      POSTGRES_DB: kunden_mapping
+      MAPPING_APP_PASSWORD: ${MAPPING_DB_APP_PASSWORD}
+    volumes:
+      - ./data/mapping-db:/var/lib/postgresql/data
+      - ./mapping-db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - mapping
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mapping_admin -d kunden_mapping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  mapping:
+    internal: true

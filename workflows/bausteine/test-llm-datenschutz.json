@@ -1,0 +1,78 @@
+{
+  "name": "Test LLM Datenschutz",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"google/gemini-3.5-flash-lite\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Du bist ein Testendpunkt. Antworte ausschließlich mit gültigem JSON.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Gib genau dieses JSON zurück: {\\\"ok\\\": true, \\\"sprache\\\": \\\"de\\\"}\"\n    }\n  ],\n  \"response_format\": {\n    \"type\": \"json_object\"\n  },\n  \"temperature\": 0,\n  \"max_tokens\": 50,\n  \"provider\": {\n    \"data_collection\": \"deny\",\n    \"zdr\": true\n  },\n  \"usage\": {\n    \"include\": true\n  }\n}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        },
+        "nodeCredentialType": "openRouterApi"
+      },
+      "name": "OpenRouter Anfrage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst r = $input.first().json;\nconst status = r.statusCode;\nconst b = r.body ?? {};\nconst msg = b.choices?.[0]?.message?.content ?? null;\nlet json_ok = false;\ntry { JSON.parse(msg); json_ok = true; } catch (e) {}\nreturn [{ json: {\n  http_status: status,\n  erfolgreich: status === 200 && !!msg,\n  modell: b.model ?? null,\n  anbieter: b.provider ?? null,\n  antwort: msg,\n  antwort_ist_json: json_ok,\n  tokens_eingabe: b.usage?.prompt_tokens ?? null,\n  tokens_ausgabe: b.usage?.completion_tokens ?? null,\n  kosten_usd: b.usage?.cost ?? null,\n  fehler: b.error?.message ?? null,\n}}];\n"
+      },
+      "name": "Auswertung",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "OpenRouter Anfrage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Anfrage": {
+      "main": [
+        [
+          {
+            "node": "Auswertung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

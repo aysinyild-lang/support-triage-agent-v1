@@ -1,0 +1,67 @@
+{
+  "id": "SCkB33hvAW6pfvMd",
+  "name": "Test Telegram-Freigabe",
+  "description": null,
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -112,
+        0
+      ],
+      "id": "1515b59c-0c93-4fc2-9de8-9c876cfb05c5"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "TELEGRAM_CHAT_ID",
+        "message": "Test: Antwortentwurf freigeben?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "name": "Freigabe Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        0
+      ],
+      "webhookId": "freigabe-test",
+      "id": "1e06684f-ebd0-4e8f-a8b1-b7d5f4f944f8",
+      "credentials": {
+        "telegramApi": {
+          "id": "lM5L1K8TcKCtZnds",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Freigabe Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "tags": []
+}
